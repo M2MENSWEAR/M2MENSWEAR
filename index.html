@@ -118,9 +118,9 @@ footer{border-top:1px solid var(--line);padding:26px 16px 90px}
 <div class="df"><div class="tot"><span>Total</span><span id="tt">₹0</span></div><button class="wa" id="wa">Order on WhatsApp</button></div></aside>
 
 <aside class="side" id="ap" hidden=""><div class="dh">Shop Admin <button id="ax" aria-label="Close">×</button></div>
-<div class="tabs"><button class="chip on" id="t1">Products</button><button class="chip" id="t2">Categories</button></div>
+<div class="tabs"><button class="chip on" id="t1">Products</button><button class="chip" id="t2">Categories</button><button class="chip" id="t3">GitHub</button></div>
 <div class="scroll" id="abody" data-dyn=""></div>
-<div class="df"><div class="note">Your edits are saved when you press the button below: it downloads a new index.html. Upload that file to GitHub (replace the old one) to make the changes live.</div><button class="pub" id="pub">Download updated site</button></div></aside>
+<div class="df"><div class="note">Press the button below to make your edits live. Connect GitHub once in the GitHub tab for one-tap publishing; otherwise it downloads a new index.html.</div><button class="pub" id="pub">Publish changes</button></div></aside>
 
 <div id="am" class="pdw" hidden><div class="pdb" style="grid-template-columns:1fr;width:min(420px,100%);padding:22px 18px;gap:10px"><button class="pdx" id="amx" aria-label="Close">×</button><h2 style="margin:0">Create your account</h2><small style="color:var(--mut)">Save your details once and we fill them into your WhatsApp orders. They are stored only on this phone.</small><input id="u1" placeholder="Full name"><input id="u2" type="tel" placeholder="Mobile number"><input id="u3" type="email" placeholder="Email (optional)"><textarea id="u4" rows="2" placeholder="Full address"></textarea><div class="row"><input id="u5" placeholder="City"><input id="u6" placeholder="Pincode"></div><button class="add" id="usv" style="padding:12px">Save my details</button><button class="wa" id="uwa">Register with M2 on WhatsApp</button><button class="sm" id="ucl">Remove my details</button></div></div>
 <div id="pd" class="pdw" hidden=""><div class="pdb" id="pdb" data-dyn=""></div></div>
@@ -160,7 +160,9 @@ let pdk=0;function show(id,k=0){pdk=k;const p=P(id);if(!p)return;pdid=id;const s
 function all(){chips();render();drawCart();if(!$("ap").hidden)adm()}
 /* ---- admin ---- */
 function adm(){
- $("t1").classList.toggle("on",tab===1);$("t2").classList.toggle("on",tab===2);
+ $("t1").classList.toggle("on",tab===1);$("t2").classList.toggle("on",tab===2);$("t3").classList.toggle("on",tab===3);
+ if(tab===3){const g=G()||{},dr=location.hostname.endsWith(".github.io")?location.hostname.split(".")[0]+"/"+(location.pathname.split("/")[1]||location.hostname):"";
+  $("abody").innerHTML=`<div class="form"><b>One-tap publishing</b><div class="note">Connect once. After that, the Publish button updates your live website directly. The token is saved only on this phone, never inside the website file.</div><label>GitHub repository (username/repository)</label><input id="gr" value="${esc(g.repo||dr)}" placeholder="yourname/yourrepo"><label>GitHub token (fine-grained, Contents: Read and write)</label><input id="gt" type="password" value="${esc(g.token||"")}" placeholder="github_pat_..."><div class="row"><button class="sm" data-gs>Save connection</button><button class="sm" data-gx>Disconnect</button></div><small style="color:var(--mut)">${g.token?"Connected ✓":"Not connected: Publish will download the file instead."}</small></div>`;return}
  if(tab===2){$("abody").innerHTML=`<div class="form"><label>New category</label><div class="row"><input id="nc" placeholder="e.g. Belts"><button class="sm" data-ac>Add</button></div></div>`+D.cats.map((c,i)=>`<div class="ar"><span>${esc(c)}</span><button class="sm" data-dc="${i}">Delete</button></div>`).join("")+`<div class="form"><label>Change admin password</label><input id="np" type="password" placeholder="New password"><button class="sm" data-pw>Save password</button></div>`;return}
  const e=ed===null?null:(ed==="new"?{name:"",cat:D.cats[0]||"",price:"",mrp:"",sizes:[],img:""}:P(ed));
  let h=`<button class="sm" data-new style="margin:8px 0">+ Add product</button>`;
@@ -170,6 +172,14 @@ function adm(){
  $("abody").innerHTML=h;
 }
 function shrink(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const m=640,s=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext("2d").drawImage(i,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.72))};i.src=URL.createObjectURL(f)})}
+const G=()=>{try{return JSON.parse(localStorage.getItem("m2gh")||"null")}catch(e){return null}};
+async function ghPush(html,g){
+ const u="https://api.github.com/repos/"+g.repo+"/contents/index.html",H={Authorization:"Bearer "+g.token,Accept:"application/vnd.github+json"};
+ const r1=await fetch(u,{headers:H});if(!r1.ok)throw new Error("GitHub "+r1.status+": check repository name and token");
+ const sha=(await r1.json()).sha;
+ const b=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(",")[1]);f.readAsDataURL(new Blob([html],{type:"text/html"}))});
+ const r2=await fetch(u,{method:"PUT",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify({message:"Update shop",content:b,sha})});
+ if(!r2.ok)throw new Error("GitHub save failed: "+r2.status)}
 async function publish(){
  if(busy)return;busy=true;
  try{
@@ -180,7 +190,7 @@ async function publish(){
   c.querySelectorAll("#toast").forEach(x=>x.remove());c.querySelector("#am").hidden=true;c.querySelector("#ac").textContent="👤";c.querySelector("#lk").hidden=true;c.querySelector("#pd").hidden=true;c.querySelector("#ap").hidden=true;
   c.querySelector("#data").textContent=JSON.stringify(D).replace(/</g,"\\u003c");
   const html="<!DOCTYPE html>\n"+c.outerHTML;
-  if(a){await a.publish(html);toast("Published ✓")}else{const u=URL.createObjectURL(new Blob([html],{type:"text/html"})),l=document.createElement("a");l.href=u;l.download="index.html";document.body.appendChild(l);l.click();l.remove();toast("Downloaded index.html. Upload it to GitHub.")}
+  if(a){await a.publish(html);toast("Published ✓")}else if(G()){toast("Publishing…");await ghPush(html,G());toast("Published ✓ Live in about 1 minute")}else{const u=URL.createObjectURL(new Blob([html],{type:"text/html"})),l=document.createElement("a");l.href=u;l.download="index.html";document.body.appendChild(l);l.click();l.remove();toast("Downloaded index.html. Upload it to GitHub.")}
  }catch(e){toast("Publish failed: "+(e&&e.message||e))}finally{busy=false}
 }
 document.addEventListener("change",async e=>{if(e.target.id==="ff"&&e.target.files.length){const fl=[...e.target.files].slice(0,Math.max(0,6-photos.length));toast("Adding photos…");for(const x of fl)photos.push(await shrink(x));e.target.value="";const v=document.querySelector(".pvs");if(v)v.innerHTML=pvh()}});
@@ -211,6 +221,8 @@ document.addEventListener("click",e=>{
   ed=null;photos=[];all();toast("Saved. Press Publish to go live")}
  else if(d.ac!==undefined){const v=$("nc").value.trim();if(v&&!D.cats.includes(v)){D.cats.push(v);all()}}
  else if(d.rp!==undefined){photos.splice(+d.rp,1);const v=document.querySelector(".pvs");if(v)v.innerHTML=pvh()}
+ else if(d.gs!==undefined){const r=$("gr").value.trim(),k=$("gt").value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(r)||!k){toast("Enter repository and token");return}try{localStorage.setItem("m2gh",JSON.stringify({repo:r,token:k}))}catch(e){}toast("Connected ✓");adm()}
+ else if(d.gx!==undefined){try{localStorage.removeItem("m2gh")}catch(e){}toast("Disconnected");adm()}
  else if(d.dc){D.cats.splice(+d.dc,1);all()}
  else if(d.pw!==undefined){const v=$("np").value;if(v.length<4){toast("Minimum 4 characters");return}D.pw=hh(v);$("np").value="";toast("Saved. Press Publish")}
 });
@@ -221,7 +233,7 @@ let lt=0;$("lg").onclick=()=>{const n=Date.now();if(n-lt<500){lt=0;$("pw").value
 const unlock=()=>{const v=$("pw").value;if(D.pw?hh(v)===D.pw:v==="m2admin"){$("lk").hidden=true;$("ap").hidden=false;$("ap").classList.add("open");adm()}else toast("Wrong password")};
 $("go").onclick=unlock;$("pw").onkeydown=e=>{if(e.key==="Enter")unlock()};$("cl").onclick=()=>{$("lk").hidden=true};
 $("ax").onclick=()=>$("ap").classList.remove("open");
-$("t1").onclick=()=>{tab=1;adm()};$("t2").onclick=()=>{tab=2;adm()};
+$("t1").onclick=()=>{tab=1;adm()};$("t3").onclick=()=>{tab=3;adm()};$("t2").onclick=()=>{tab=2;adm()};
 $("pub").onclick=publish;
 $("q").oninput=render;$("s").onchange=render;
 $("wa").onclick=()=>{if(!cart.length)return;
